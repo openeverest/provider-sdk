@@ -2849,8 +2849,11 @@ already stamped with the release.
    building anything, unless the commit is stamped with `X.Y.Z`. It then builds
    and pushes the multi-arch image (with attestations). Once that succeeds,
    `release.yaml` runs: it verifies the README compatibility table covers the
-   release's minor series, runs the same check, packages the chart, pushes it to
-   GHCR as an OCI artifact, and creates the GitHub release.
+   release's minor series, runs the same check, and with `--image` also checks
+   that the chart and the image are built against the same released OpenEverest
+   (see [Compatibility with OpenEverest](#compatibility-with-openeverest)). It
+   then packages the chart, pushes it to GHCR as an OCI artifact, and creates
+   the GitHub release.
 4. Users then install the chart with:
 
    ```bash
@@ -3020,6 +3023,31 @@ must be one they can install. It accepts a commit of OpenEverest's `main` (a
 pseudo-version) while `main`'s contract is still that of a release, since the
 stamp then names that release; keep such a requirement to the days just before
 an OpenEverest release (see [Keep `main` releasable](#keep-main-releasable)).
+
+The release workflow also passes `--image` with the image the tag built, so
+`verify` fails unless the chart deploys that image and, on every platform of
+the image, its binary links the very core version `go.mod` requires (and with
+the checksum `go.sum` records). `provider-runtime`'s startup gate checks the
+contract version of the core the binary links, while OpenEverest and the
+chart's own check read the stamp: an image built from another commit, or from
+a stale build cache, could carry another contract than the chart says, and the
+two would decide differently. The stamp is the contract version of the core
+`go.mod` requires, and a core version, a pseudo-version too, is a single tree
+with a single contract version, so an image that links that version carries the
+contract the chart is stamped with; comparing versions needs neither that tree
+nor anything the binary would have to report. `verify` reads the binary's Go
+build information, what `go version -m` prints, straight from the registry,
+without a container runtime, with the credentials `docker login` stores. To try
+it locally, push the image to a registry on `localhost`, which it reaches over
+plain HTTP, and point the chart at it:
+
+```bash
+docker run -d -p 5000:5000 registry:2
+docker build -t localhost:5000/<provider-name>:0.1.0 . && docker push localhost:5000/<provider-name>:0.1.0
+make -C charts/<provider-name> release VERSION=0.1.0 IMAGE_PREFIX=localhost:5000
+go tool provider-sdk verify --image localhost:5000/<provider-name>:0.1.0
+git checkout charts/<provider-name>   # undo what make release stamped
+```
 
 ### Images and Registry
 
@@ -3409,7 +3437,7 @@ that its `ClusterRole` allows what the provider needs to start (see
 everywhere `generate` stamps it.
 
 ```bash
-go tool provider-sdk verify [--chart-dir charts/<provider-name>] [--definition-dir definition] [--release] [--version X.Y.Z] [--api-versions <api-version>,...]
+go tool provider-sdk verify [--chart-dir charts/<provider-name>] [--definition-dir definition] [--release] [--version X.Y.Z] [--api-versions <api-version>,...] [--image <image>]
 ```
 
 The provider release is the `Chart.yaml` `appVersion`. `verify` fails unless
