@@ -44,6 +44,10 @@ type Options struct {
 	// ContractVersion is the contract version the chart is stamped with.
 	// Default: contract.Version of the OpenEverest core this build links.
 	ContractVersion string
+
+	// ReferenceDoc is the path of a Markdown reference of every field to
+	// write. Empty writes none.
+	ReferenceDoc string
 }
 
 // Run assembles definition/ files, resolves Go type schemas, and writes
@@ -245,6 +249,13 @@ func Run(opts Options) error {
 	//    stamp, reading the CRDs of the objects the chart applies.
 	if err := writeCompatCheck(opts.ChartDir); err != nil {
 		return err
+	}
+
+	// 9. Document the fields users set, when asked to.
+	if opts.ReferenceDoc != "" {
+		if err := writeReferenceDoc(opts.ReferenceDoc, cfg.Name, specMap, backupClassDocs); err != nil {
+			return fmt.Errorf("writing reference doc: %w", err)
+		}
 	}
 
 	return nil
