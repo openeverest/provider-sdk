@@ -29,6 +29,7 @@ var generateOpts struct {
 	definitionDir string
 	chartDir      string
 	typesPackages []string
+	referenceDoc  string
 }
 
 func init() {
@@ -36,6 +37,7 @@ func init() {
 	f.StringVar(&generateOpts.definitionDir, "definition-dir", "definition", "Path to the definition directory")
 	f.StringVar(&generateOpts.chartDir, "chart-dir", "", "Path to the Helm chart directory (default: auto-detect from provider name)")
 	f.StringSliceVar(&generateOpts.typesPackages, "types-package", nil, "Go package patterns containing type definitions (default: ./definition/...)")
+	f.StringVar(&generateOpts.referenceDoc, "reference-doc", "", "Write a Markdown reference of every field to this path, e.g. docs/reference.md")
 
 	rootCmd.AddCommand(generateCmd)
 }
@@ -77,7 +79,12 @@ requires: run it as ` + "`go tool provider-sdk`" + `.
 
 Last, it writes templates/openeverest-compat-check.yaml, which fails the
 chart's render on an OpenEverest that does not serve the stamp, reading the
-CRDs of the objects the chart applies with its default values.`,
+CRDs of the objects the chart applies with its default values.
+
+With --reference-doc, it also writes a Markdown reference of every field of
+an Instance's spec, and of the values the provider defines for BackupClasses,
+Secrets and ConfigMaps. It fails if a field the provider defines has no doc
+comment, and warns about undocumented fields of the OpenEverest API.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if _, err := checkLinkedCore(); err != nil {
 			return err
@@ -86,6 +93,7 @@ CRDs of the objects the chart applies with its default values.`,
 			DefinitionDir: generateOpts.definitionDir,
 			ChartDir:      generateOpts.chartDir,
 			TypesPackages: generateOpts.typesPackages,
+			ReferenceDoc:  generateOpts.referenceDoc,
 		}); err != nil {
 			return err
 		}
