@@ -1,3 +1,6 @@
+// Copyright (C) 2026 The OpenEverest Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // package main implements the [[ .ProjectName ]] provider.
 package main
 
