@@ -238,7 +238,7 @@ code generation, and the backup/restore interfaces are documented once for all p
   suite is a skeleton: it verifies the provider deployment and includes commented-out
   lifecycle steps to enable as you implement the provider. See
   [test/integration/README.md](test/integration/README.md).
-- **CI** — `.github/workflows/ci.yaml` runs lint, build, unit tests, generated-file
+- **CI** — `.github/workflows/ci.yaml` runs copyright checks, lint, build, unit tests, generated-file
   verification, Helm lint, and each integration suite on every pull request.
 
 ## Troubleshooting
@@ -263,6 +263,10 @@ kubectl logs -n everest-system deploy/[[ .ProjectName ]] -f
 Issues and pull requests are welcome. See
 [PROVIDER_DEVELOPMENT.md](https://github.com/openeverest/provider-sdk/blob/main/PROVIDER_DEVELOPMENT.md)
 and the [OpenEverest Code of Conduct](https://github.com/openeverest/openeverest/blob/main/CODE_OF_CONDUCT.md).
+
+Run `python3 hack/add_copyright.py --check` from the repository root to check tracked
+Go and TypeScript files. Run it without `--check` to add missing headers, or pass
+file paths explicitly to include new files that have not been added to Git yet.
 
 ## Security
 
