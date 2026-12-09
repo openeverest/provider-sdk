@@ -316,3 +316,101 @@ func TestWriteReferenceDoc(t *testing.T) {
 		assert.Contains(t, string(got), "`"+field+"`")
 	}
 }
+
+func supported(properties map[string]apiextensionsv1.JSONSchemaProps) *common.ParametersSchema {
+	return &common.ParametersSchema{OpenAPIV3Schema: &apiextensionsv1.JSONSchemaProps{Properties: properties}}
+}
+
+func TestReferenceDocComponentFieldsFollowSupportedFields(t *testing.T) {
+	one := float64(1)
+	spec := refInstanceSpec()
+	component := spec.Properties["components"].AdditionalProperties.Schema
+	component.Properties["image"] = apiextensionsv1.JSONSchemaProps{Type: "string", Description: "Image to run."}
+	component.Properties["replicas"] = apiextensionsv1.JSONSchemaProps{Type: "integer", Description: "Number of replicas."}
+
+	p := refProvider(&apiextensionsv1.JSONSchemaProps{Type: "object"})
+	p.Spec.ComponentTypes = map[string]corev1alpha1.ComponentType{"postgresql": {}, "pooler": {}}
+	engine := corev1alpha1.TopologyComponent{SupportedFields: supported(map[string]apiextensionsv1.JSONSchemaProps{
+		"replicas": {Minimum: &one},
+		"type":     {},
+	})}
+	p.Spec.Topologies = map[string]corev1alpha1.Topology{
+		"a": {Components: map[string]corev1alpha1.TopologyComponent{"engine": engine}},
+		"b": {Components: map[string]corev1alpha1.TopologyComponent{"engine": engine}},
+	}
+	doc, err := renderReferenceDoc(p, nil, spec)
+	require.NoError(t, err)
+	got := string(doc)
+
+	assert.Contains(t, got, "## Component engine in topologies a, b\n")
+	assert.Contains(t, got, "[Component engine in topologies a, b](#component-engine-in-topologies-a-b)")
+	section := got[strings.Index(got, "## Component engine in topologies"):]
+	section = section[:strings.Index(section, "## Component engine (postgresql)")]
+	assert.Contains(t, section, "### `spec.components.engine.replicas`\n\n`integer` · minimum 1")
+	assert.NotContains(t, section, "image")
+	assert.Contains(t, section, "one of `pooler`, `postgresql`")
+	assert.Contains(t, got, "whose `type` is `postgresql` or `pooler`")
+	assert.NotContains(t, got, "## Component fields")
+}
+
+func TestReferenceDocSupportedFieldsDescend(t *testing.T) {
+	core := &apiextensionsv1.JSONSchemaProps{Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+		"scheduling": {Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+			"tolerations": {Type: "array"}, "nodeSelector": {Type: "object"},
+		}},
+		"storage": {Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{"size": {Type: "string"}}},
+	}}
+	got := supportedSchema(core, &apiextensionsv1.JSONSchemaProps{Properties: map[string]apiextensionsv1.JSONSchemaProps{
+		"scheduling": {Properties: map[string]apiextensionsv1.JSONSchemaProps{"tolerations": {}}},
+		"storage":    {},
+		"unknown":    {},
+	}})
+	assert.Contains(t, got.Properties["scheduling"].Properties, "tolerations")
+	assert.NotContains(t, got.Properties["scheduling"].Properties, "nodeSelector")
+	assert.Contains(t, got.Properties["storage"].Properties, "size", "a declared property without properties accepts all beneath it")
+	assert.NotContains(t, got.Properties, "unknown")
+}
+
+func TestReferenceDocUnrestrictedComponentsShareFields(t *testing.T) {
+	p := refProvider(&apiextensionsv1.JSONSchemaProps{Type: "object"})
+	p.Spec.Topologies = map[string]corev1alpha1.Topology{"a": {Components: map[string]corev1alpha1.TopologyComponent{"engine": {}}}}
+	doc, err := renderReferenceDoc(p, nil, refInstanceSpec())
+	require.NoError(t, err)
+	assert.Contains(t, string(doc), "## Component fields\n\nSet in `spec.components.<name>` of an Instance, for every component the topology has.")
+}
+
+func TestReferenceDocMonitoringParameters(t *testing.T) {
+	spec := refInstanceSpec()
+	spec.Properties["monitoring"] = apiextensionsv1.JSONSchemaProps{Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+		"destinations": {Type: "array", Items: &apiextensionsv1.JSONSchemaPropsOrArray{Schema: &apiextensionsv1.JSONSchemaProps{
+			Type: "object", Properties: map[string]apiextensionsv1.JSONSchemaProps{
+				"parameters": {Type: "object", Description: "Validated by the class.", XPreserveUnknownFields: boolPtr(true)},
+			},
+		}}},
+	}}
+	integration := func(field string) corev1alpha1.MonitoringIntegration {
+		return corev1alpha1.MonitoringIntegration{InstanceParametersSchema: &common.ParametersSchema{
+			OpenAPIV3Schema: &apiextensionsv1.JSONSchemaProps{
+				Type:       "object",
+				Properties: map[string]apiextensionsv1.JSONSchemaProps{field: {Type: "string"}},
+			},
+		}}
+	}
+	p := refProvider(&apiextensionsv1.JSONSchemaProps{Type: "object"})
+
+	// A schema without descriptions is not an error: the contract's is not the provider's.
+	p.Spec.Monitoring = &corev1alpha1.ProviderMonitoring{Integrations: map[string]corev1alpha1.MonitoringIntegration{"pmm": integration("serviceName")}}
+	doc, err := renderReferenceDoc(p, nil, spec)
+	require.NoError(t, err)
+	assert.Contains(t, string(doc), "`spec.monitoring.destinations[].parameters.serviceName`")
+
+	p.Spec.Monitoring.Integrations["other"] = integration("endpoint")
+	doc, err = renderReferenceDoc(p, nil, spec)
+	require.NoError(t, err)
+	for _, want := range []string{
+		"## Monitoring integration other\n", "## Monitoring integration pmm\n",
+		"`spec.monitoring.destinations[].parameters.endpoint`", "`spec.monitoring.destinations[].parameters.serviceName`",
+	} {
+		assert.Contains(t, string(doc), want)
+	}
+}

@@ -183,6 +183,13 @@ func instanceSections(provider *corev1alpha1.Provider, classes []backupv1alpha1.
 		strict = append(strict, schedulesParameters, pitrParameters)
 	}
 
+	// Generated from the contract, so not strict: the provider cannot document them.
+	if names := monitoringIntegrations(spec); len(names) == 1 {
+		edit(main, []string{"monitoring", "destinations", "[]", "parameters"}, func(f *apiextensionsv1.JSONSchemaProps) {
+			splice(f, spec.Monitoring.Integrations[names[0]].InstanceParametersSchema)
+		})
+	}
+
 	out := []section{{
 		title:  "Instance",
 		where:  "`spec` of an Instance, without its topology and components, which follow",
@@ -205,15 +212,9 @@ func instanceSections(provider *corev1alpha1.Provider, classes []backupv1alpha1.
 	}
 
 	if components.AdditionalProperties != nil && components.AdditionalProperties.Schema != nil {
-		// Every component has the same fields, so they are listed once; the
-		// component sections add what the provider defines for each.
-		out = append(out, section{
-			title:  "Component fields",
-			where:  "`spec.components.<name>` of an Instance, for every component the topology has",
-			schema: components.AdditionalProperties.Schema.DeepCopy(),
-			prefix: "spec.components.<name>.",
-		})
-		parameters := components.AdditionalProperties.Schema.Properties["parameters"]
+		core := components.AdditionalProperties.Schema
+		out = append(out, componentSections(spec, core)...)
+		parameters := core.Properties["parameters"]
 		for _, name := range sortedKeys(spec.Components) {
 			c := spec.Components[name]
 			p := parameters.DeepCopy()
@@ -222,7 +223,7 @@ func instanceSections(provider *corev1alpha1.Provider, classes []backupv1alpha1.
 			types := []string{c.Type}
 			for _, t := range sortedKeys(spec.Topologies) {
 				if tc, ok := spec.Topologies[t].Components[name]; ok {
-					for _, typ := range componentTypes(spec, name, tc) {
+					for _, typ := range allowedComponentTypes(spec, name, tc) {
 						if !slices.Contains(types, typ) {
 							types = append(types, typ)
 						}
@@ -238,5 +239,5 @@ func instanceSections(provider *corev1alpha1.Provider, classes []backupv1alpha1.
 			})
 		}
 	}
-	return out
+	return append(out, monitoringSections(spec)...)
 }

@@ -252,7 +252,7 @@ func renderTopologies(w func(string, ...any), spec corev1alpha1.ProviderSpec) {
 	for _, name := range sortedKeys(spec.Topologies) {
 		t := spec.Topologies[name]
 		for _, c := range sortedKeys(t.Components) {
-			typ := strings.Join(componentTypes(spec, c, t.Components[c]), ", ")
+			typ := strings.Join(allowedComponentTypes(spec, c, t.Components[c]), ", ")
 			optional := ""
 			if t.Components[c].Optional {
 				optional = "yes"
@@ -261,23 +261,6 @@ func renderTopologies(w func(string, ...any), spec corev1alpha1.ProviderSpec) {
 		}
 	}
 	w("\n")
-}
-
-// componentTypes lists the types component name can have in a topology: the
-// declared one, then the others the topology offers in the enum of its
-// supported type field. Without an enum only the declared type is listed: the
-// provider has named no alternative.
-func componentTypes(spec corev1alpha1.ProviderSpec, name string, c corev1alpha1.TopologyComponent) []string {
-	types := []string{spec.Components[name].Type}
-	if c.SupportedFields == nil || c.SupportedFields.OpenAPIV3Schema == nil {
-		return types
-	}
-	for _, e := range c.SupportedFields.OpenAPIV3Schema.Properties["type"].Enum {
-		if choice := strings.Trim(string(e.Raw), `"`); !slices.Contains(types, choice) {
-			types = append(types, choice)
-		}
-	}
-	return types
 }
 
 // renderFields writes a heading per property of s, depth first, and returns

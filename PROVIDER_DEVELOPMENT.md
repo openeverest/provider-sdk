@@ -3088,6 +3088,13 @@ can set: the versions and topologies, the whole `spec` of an Instance with your
 and ConfigMaps. The Instance fields come from the CRD of the OpenEverest your
 `go.mod` requires.
 
+The reference follows what the provider runtime accepts. A component's core
+fields are those its topology lists in `supportedFields`, with the constraints
+declared there (a topology that declares none accepts every field), and its
+`type` is the declared one, the `enum` of `supportedFields.type`, or without an
+enum every type in `componentTypes`. The parameters of `spec.monitoring.destinations[]`
+come from the `instanceParametersSchema` of your monitoring integrations.
+
 Descriptions are the Go doc comments of your types. Generation fails and lists
 every field you define that has none; undocumented fields of the OpenEverest
 API are only reported. Add the flag to the `go:generate` line in `gen.go`,
