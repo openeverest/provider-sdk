@@ -3076,6 +3076,31 @@ than silently emitting a broken Provider CR. It validates
 `definition/monitoring.yaml` the same way, when present (see
 [Declare monitoring support](#declare-monitoring-support)).
 
+#### Parameter reference
+
+```bash
+provider-sdk generate --reference-doc docs/reference.md
+```
+
+`--reference-doc <path>` also writes a Markdown reference of every field users
+can set: the versions and topologies, the whole `spec` of an Instance with your
+`parameters` schemas in place, and the values of your BackupClasses, Secrets
+and ConfigMaps. The Instance fields come from the CRD of the OpenEverest your
+`go.mod` requires.
+
+The reference follows what the provider runtime accepts. A component's core
+fields are those its topology lists in `supportedFields`, with the constraints
+declared there (a topology that declares none accepts every field), and its
+`type` is the declared one, the `enum` of `supportedFields.type`, or without an
+enum every type in `componentTypes`. The parameters of `spec.monitoring.destinations[]`
+come from the `instanceParametersSchema` of your monitoring integrations.
+
+Descriptions are the Go doc comments of your types. Generation fails and lists
+every field you define that has none; undocumented fields of the OpenEverest
+API are only reported. Add the flag to the `go:generate` line in `gen.go`,
+commit the file, and have your `verify` target check `docs/` for changes and
+untracked files. Without the flag nothing changes.
+
 ### `provider-sdk verify`
 
 Check that the chart is stamped with the OpenEverest the provider is built
