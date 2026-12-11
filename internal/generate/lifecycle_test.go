@@ -23,7 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const suspendTestVersions = `
+const lifecycleTestVersions = `
 componentTypes:
   mongod:
     versions:
@@ -31,32 +31,34 @@ componentTypes:
         image: percona/psmdb:8.0.12-4
 `
 
-func writeProviderYAML(t *testing.T, dir, suspend string) {
+func writeProviderYAML(t *testing.T, dir, lifecycle string) {
 	t.Helper()
-	providerYAML := "name: test-provider\ncomponents:\n  engine:\n    type: mongod\n" + suspend
+	providerYAML := "name: test-provider\ncomponents:\n  engine:\n    type: mongod\n" + lifecycle
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "provider.yaml"), []byte(providerYAML), 0o600))
 }
 
-func TestAssembleSuspend(t *testing.T) {
+func TestAssembleLifecycle(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		suspend string
-		want    map[string]any
-		wantErr string
+		name      string
+		lifecycle string
+		want      map[string]any
+		wantErr   string
 	}{
 		{name: "not declared"},
-		{name: "declared", suspend: "suspend: {}\n", want: map[string]any{}},
-		{name: "not an object", suspend: "suspend: true\n", wantErr: "suspend must be an object"},
-		{name: "unknown keys", suspend: "suspend:\n  auto: true\n", wantErr: "suspend has unknown keys [auto]"},
+		{name: "stop declared", lifecycle: "lifecycle:\n  stop: {}\n", want: map[string]any{"stop": map[string]any{}}},
+		{name: "not an object", lifecycle: "lifecycle: true\n", wantErr: "lifecycle must be an object"},
+		{name: "stop not an object", lifecycle: "lifecycle:\n  stop: true\n", wantErr: "lifecycle.stop must be an object"},
+		{name: "unknown lifecycle key", lifecycle: "lifecycle:\n  restart: {}\n", wantErr: "lifecycle has unknown keys [restart]"},
+		{name: "unknown stop key", lifecycle: "lifecycle:\n  stop:\n    auto: true\n", wantErr: "lifecycle.stop has unknown keys [auto]"},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := writeDefinition(t, suspendTestVersions)
-			writeProviderYAML(t, dir, tc.suspend)
+			dir := writeDefinition(t, lifecycleTestVersions)
+			writeProviderYAML(t, dir, tc.lifecycle)
 
 			cfg, err := Assemble(dir)
 			if tc.wantErr != "" {
@@ -66,7 +68,7 @@ func TestAssembleSuspend(t *testing.T) {
 			require.NoError(t, err)
 
 			spec := buildSpecMap(cfg, nil, nil, nil)
-			got, declared := spec["suspend"]
+			got, declared := spec["lifecycle"]
 			assert.Equal(t, tc.want != nil, declared)
 			if declared {
 				assert.Equal(t, tc.want, got)
