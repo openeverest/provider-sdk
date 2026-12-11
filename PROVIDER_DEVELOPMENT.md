@@ -35,6 +35,7 @@ requires the previous one.
 - [Define parameter types](#define-parameter-types)
 - [Configure the UI schema](#configure-the-ui-schema)
 - [Declare monitoring support](#declare-monitoring-support)
+- [Support stopping instances](#support-stopping-instances)
 
 **Implement it**
 - [Implement the provider interface](#implement-the-provider-interface)
@@ -160,7 +161,7 @@ while it is running a bad spec is rejected before it is stored, whoever writes i
 
 ```
 definition/                          # ← YOU EDIT THESE
-  provider.yaml                      # Provider name, component→type mapping, type kinds
+  provider.yaml                      # Provider name, component→type mapping, type kinds, lifecycle support
   versions.yaml                      # Component type version/image catalog
   monitoring.yaml                    # Monitoring contract (optional)
   types.go                           # Shared Go types (e.g. TopologyType)
@@ -1520,6 +1521,54 @@ componentTypes:
     connection: Supported
     podMetadata: Supported
 ```
+
+---
+
+## Support stopping instances
+
+Users stop an Instance's compute, keeping its volumes and data, with
+`spec.lifecycle.runPolicy: Stopped`, and start it with `Running`.
+Your provider does this through the operator's own mechanism, such as
+`spec.pause` on Percona operators or the hibernation annotation on
+CloudNativePG.
+
+Declare the support in `definition/provider.yaml`. `provider-sdk generate`
+publishes it as `spec.lifecycle.stop` on the `Provider`. Without it, the
+runtime rejects Instances that ask to be stopped.
+
+```yaml
+# definition/provider.yaml
+name: my-database
+lifecycle:
+  stop: {}
+components:
+  engine:
+    type: mongod
+```
+
+Then implement it:
+
+- **Sync** renders the operator's pause or hibernation switch from
+  `c.Instance().StopRequested()`. Keep rendering everything else as usual.
+  Deleting a stopped Instance needs nothing special: delete the operator CR
+  in `Cleanup`, as for a running Instance.
+- **Status** returns `controller.Stopped()` once the operator reports that the
+  engine is stopped. You don't have to report the transitions. While a stop is
+  requested, the runtime uses `Stopping` for ordinary progress. After a start,
+  it uses `Starting` until you report `Ready`.
+
+The runtime enforces the rest:
+
+- It rejects any other spec change, except `deletionPolicy`, while the
+  Instance is stopped, and in the update that stops or starts it.
+- It disables backup schedules in the Instance your `Sync` receives, so the
+  operator takes no scheduled backups. Storages and PITR settings are passed
+  unchanged.
+- It holds every maintenance action above `NonDisruptive`, even if approved,
+  with the `MaintenancePending` reason `Stopped`.
+- It holds Backups and Restores that have not started as `Pending`, without
+  calling `SyncBackup` or `SyncRestore`, until the Instance starts. Backups of
+  a schedule are still synced, so you adopt the operator backup they mirror.
 
 ---
 
