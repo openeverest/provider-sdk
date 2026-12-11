@@ -396,8 +396,8 @@ func buildSpecMap(cfg *AssembledConfig, schemas map[string]any, secrets []Secret
 		spec["monitoring"] = cfg.Monitoring
 	}
 
-	if cfg.Suspend != nil {
-		spec["suspend"] = cfg.Suspend
+	if cfg.Lifecycle != nil {
+		spec["lifecycle"] = cfg.Lifecycle
 	}
 
 	// Secrets — build from assembled secret definitions.
