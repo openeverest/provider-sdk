@@ -516,6 +516,7 @@ func TestRunScaffoldedChart(t *testing.T) {
 	assert.Equal(t, []string{
 		"Chart.yaml has no openeverest.io/contract-version annotation; run `make generate`",
 		"Provider test-db (templates/provider.yaml) has no openeverest.io/contract-version annotation; include \"openeverest.contract.annotations\", from templates/_openeverest_contract.tpl, in its metadata.annotations",
+		"Provider test-db (templates/provider.yaml) has no spec.release.version, but Chart.yaml has appVersion 0.1.0; " + releaseHint,
 	}, res.Problems, "the scaffold is stamped by its first make generate")
 
 	chartFile := filepath.Join(chartDir, "Chart.yaml")
@@ -523,6 +524,8 @@ func TestRunScaffoldedChart(t *testing.T) {
 	require.NoError(t, err)
 	chart = append(chart, []byte("annotations:\n  openeverest.io/contract-version: "+released+"\n")...)
 	require.NoError(t, os.WriteFile(chartFile, chart, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(chartDir, "generated", "provider-spec.yaml"),
+		[]byte("spec:\n  release:\n    version: 0.1.0\n"), 0o600))
 
 	res, err = Run(Options{ChartDir: chartDir, ContractVersion: released})
 	require.NoError(t, err)

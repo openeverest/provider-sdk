@@ -48,6 +48,14 @@ type Options struct {
 	// Core is the OpenEverest core module the provider's go.mod requires,
 	// checked with Release.
 	Core compat.Module
+
+	// ReleaseVersion, when set, is the provider release being cut: the
+	// Chart.yaml appVersion, and so every release stamp, must be it.
+	ReleaseVersion string
+
+	// DefinitionDir is the provider's definition directory, which holds the
+	// BackupClasses the provider binary embeds. Empty skips them.
+	DefinitionDir string
 }
 
 // Result is the outcome of Run.
@@ -62,10 +70,11 @@ type Result struct {
 
 // Run checks that the chart in opts.ChartDir carries the stamp
 // opts.ContractVersion in Chart.yaml and on every object OpenEverest
-// interprets that it renders with its default values, and that its
-// ClusterRoles allow what provider-runtime's startup gate requests. It
-// returns an error only when it cannot check, e.g. when the chart does not
-// render.
+// interprets that it renders with its default values, that its
+// ClusterRoles allow what provider-runtime's startup gate requests, and
+// that every provider release stamp agrees with the Chart.yaml appVersion.
+// It returns an error only when it cannot check, e.g. when the chart does
+// not render.
 func Run(opts Options) (Result, error) {
 	var res Result
 
@@ -171,6 +180,12 @@ func Run(opts Options) (Result, error) {
 	if opts.Release {
 		res.Problems = append(res.Problems, compat.ReleaseProblems(opts.Core, opts.ContractVersion)...)
 	}
+
+	releaseVersionProblems, err := releaseProblems(meta.AppVersion, objects, opts)
+	if err != nil {
+		return res, err
+	}
+	res.Problems = append(res.Problems, releaseVersionProblems...)
 	return res, nil
 }
 
