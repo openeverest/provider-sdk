@@ -67,15 +67,17 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Stamp chart version and image
-        run: make -C "$CHART_DIR" release VERSION="$VERSION" IMAGE_PREFIX="$REGISTRY/${{ github.repository_owner }}"
-
       # A release tells users the oldest OpenEverest it works with, so it must
       # be built against an OpenEverest they can install: this fails on a chart
       # stamped for an unreleased OpenEverest, or a go.mod that replaces
-      # OpenEverest or takes it from a local directory.
-      - name: Verify the chart is stamped for a released OpenEverest
-        run: go tool provider-sdk verify --release --chart-dir "$CHART_DIR"
+      # OpenEverest or takes it from a local directory. It also fails unless
+      # the tagged commit is stamped with this release (`make bump`), which
+      # build.yaml already checked before building the image from it.
+      - name: Verify the chart is stamped for this release and a released OpenEverest
+        run: go tool provider-sdk verify --release --version "$VERSION" --chart-dir "$CHART_DIR"
+
+      - name: Stamp chart version and image
+        run: make -C "$CHART_DIR" release VERSION="$VERSION" IMAGE_PREFIX="$REGISTRY/${{ github.repository_owner }}"
 
       - name: Build chart dependencies
         run: helm dependency build "$CHART_DIR"

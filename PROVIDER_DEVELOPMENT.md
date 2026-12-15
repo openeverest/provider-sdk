@@ -1834,7 +1834,7 @@ The runtime **claims** every `BackupClass` whose `providerManaged.providerRef` n
 | `False` | `SpecDrift` | The capabilities differ; the message names the fields. |
 | `Unknown` | `NewerDefinition` / `OlderDefinition` | The class belongs to another release of your provider, as during an upgrade (see the stamp below). |
 
-`provider-sdk generate` stamps every class with your provider release, the chart's `appVersion`, in the annotation `openeverest.io/provider-version`, on the chart manifests and on the classes embedded in the binary alike (a chart without `appVersion` stamps nothing). The runtime compares the stamps before the capabilities: while the chart has installed the new release's class and the old binary still runs, or the other way round, the class is `Unknown` (`NewerDefinition` or `OlderDefinition`), never `SpecDrift`, and it is claimed again once both are on one release. A class without a stamp is compared by capabilities. Run `make generate` after changing `appVersion` so the stamp follows.
+`provider-sdk generate` stamps every class with your provider release, the chart's `appVersion`, in the annotation `openeverest.io/provider-version`, on the chart manifests and on the classes embedded in the binary alike (a chart without `appVersion` stamps nothing). The runtime compares the stamps before the capabilities: while the chart has installed the new release's class and the old binary still runs, or the other way round, the class is `Unknown` (`NewerDefinition` or `OlderDefinition`), never `SpecDrift`, and it is claimed again once both are on one release. A class without a stamp is compared by capabilities. Run `make generate` after changing `appVersion` so the stamp follows; `make bump VERSION=X.Y.Z` does both, and `go tool provider-sdk verify` fails when a stamp disagrees with `appVersion`.
 
 Core publishes the outcome in `BackupClass.status.providers[]` (`Compatible`, `Pending` or `Incompatible`), and the runtime reads only that, at the class's current generation, never the class's `executionMode`:
 
@@ -2504,15 +2504,18 @@ provider is built, versioned, and published the same way. Three workflows under
 
 ### The Chart Makefile
 
-`charts/<provider-name>/Makefile` stamps the release version and image into the
+`charts/<provider-name>/Makefile` stamps the chart version and image into the
 chart before it is packaged. It exposes:
 
 | Target          | Purpose                                                                 |
 |-----------------|-------------------------------------------------------------------------|
-| `release`       | Stamp `Chart.yaml` version/appVersion + point `values.yaml` at the image |
+| `release`       | Stamp `Chart.yaml` version + point `values.yaml` at the image |
 | `deps`          | Run `helm version` and (if you bundle an operator subchart) add its repo + resolve dependencies |
 
 Pass the version via `VERSION`, e.g. `make release VERSION=1.2.3`.
+
+The provider release, the `Chart.yaml` `appVersion`, is not stamped here: it is
+committed with `make bump` before the tag (see [Cutting a Release](#cutting-a-release)).
 
 > **Bundling an operator subchart?** Uncomment the dependency block in
 > `charts/<provider-name>/Chart.yaml` and add the matching
@@ -2531,10 +2534,25 @@ Pass the version via `VERSION`, e.g. `make release VERSION=1.2.3`.
 
 ### Cutting a Release
 
-Releases are fully tag-driven — pushing a `vX.Y.Z` tag runs everything, with no
-manual workflow dispatch required.
+Releases are tag-driven — pushing a `vX.Y.Z` tag runs everything, with no
+manual workflow dispatch required — but the tag must point at a commit that is
+already stamped with the release.
 
-1. Create and push a tag:
+1. Bump the release and commit it, through a pull request like any other change:
+
+   ```bash
+   make bump VERSION=X.Y.Z
+   git commit -s -am "chore: release X.Y.Z"
+   ```
+
+   `make bump` sets `version` and `appVersion` in `Chart.yaml` and runs
+   `make generate`, which stamps the release into the Provider's
+   `spec.release.version` and into every BackupClass, both the chart's and
+   those the binary embeds. The image is built from the tagged commit and the
+   chart is packaged from it, so stamping only one of them at release time
+   would publish a chart whose BackupClasses the image never accepts. A
+   pre-release (`X.Y.Z-rc1`) needs its own bump commit too.
+2. Create and push a tag on that commit:
    - `vX.Y.Z` for a stable release (image tagged `X.Y.Z` and `latest`, chart + release published).
    - `vX.Y.Z-rc1` / `vX.Y.Z-dev` (contains a `-`) for a pre-release (no `latest` tag).
 
@@ -2542,11 +2560,14 @@ manual workflow dispatch required.
    git tag vX.Y.Z
    git push origin vX.Y.Z
    ```
-2. The tag triggers `build.yaml`, which builds and pushes the multi-arch image
-   (with attestations). Once that succeeds, `release.yaml` runs: it verifies the
-   README compatibility table covers the release's minor series, packages the chart,
-   pushes it to GHCR as an OCI artifact, and creates the GitHub release.
-3. Users then install the chart with:
+3. The tag triggers `build.yaml`, which first runs
+   `go tool provider-sdk verify --release --version X.Y.Z` and fails, before
+   building anything, unless the commit is stamped with `X.Y.Z`. It then builds
+   and pushes the multi-arch image (with attestations). Once that succeeds,
+   `release.yaml` runs: it verifies the README compatibility table covers the
+   release's minor series, runs the same check, packages the chart, pushes it to
+   GHCR as an OCI artifact, and creates the GitHub release.
+4. Users then install the chart with:
 
    ```bash
    helm install <provider-name> \
@@ -3080,15 +3101,25 @@ than silently emitting a broken Provider CR. It validates
 
 Check that the chart is stamped with the OpenEverest the provider is built
 against (see [Compatibility with OpenEverest](#compatibility-with-openeverest)),
-and that its `ClusterRole` allows what the provider needs to start (see
-[Base RBAC](#base-rbac-pre-configured)).
+that its `ClusterRole` allows what the provider needs to start (see
+[Base RBAC](#base-rbac-pre-configured)), and that the provider release agrees
+everywhere `generate` stamps it.
 
 ```bash
-go tool provider-sdk verify [--chart-dir charts/<provider-name>] [--release]
+go tool provider-sdk verify [--chart-dir charts/<provider-name>] [--definition-dir definition] [--release] [--version X.Y.Z]
 ```
 
-`make verify` runs it; the release workflow runs it with `--release`, which
-also fails when the provider is built against an unreleased OpenEverest.
+The provider release is the `Chart.yaml` `appVersion`. `verify` fails unless
+the Provider's `spec.release.version`, the `openeverest.io/provider-version` of
+every BackupClass the chart renders, and that of every BackupClass in
+`definition/backupclasses/zz_generated.backupclasses.yaml`, which the binary
+embeds, carry it, and unless every class the chart renders is embedded. With
+`--version`, the `appVersion` must also be that release.
+
+`make verify` runs it; `build.yaml` and `release.yaml` run it on a tag with
+`--release --version <tag>`. `--release` also fails when the provider is built
+against an unreleased OpenEverest; `--version` fails when the tag was pushed
+without a `make bump` commit (see [Cutting a Release](#cutting-a-release)).
 
 ---
 

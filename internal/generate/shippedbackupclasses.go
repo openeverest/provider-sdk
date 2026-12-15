@@ -29,6 +29,10 @@ const (
 	shippedBackupClassesGo   = "zz_generated.backupclasses.go"
 )
 
+// ShippedBackupClassesFile is the file, relative to the definition
+// directory, that holds the BackupClasses the provider binary embeds.
+const ShippedBackupClassesFile = "backupclasses/" + shippedBackupClassesYAML
+
 const shippedBackupClassesSource = `// Copyright (C) 2026 The OpenEverest Contributors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
