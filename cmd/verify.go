@@ -33,6 +33,7 @@ var verifyOpts struct {
 	definitionDir  string
 	release        bool
 	releaseVersion string
+	apiVersions    []string
 }
 
 func init() {
@@ -41,6 +42,7 @@ func init() {
 	f.StringVar(&verifyOpts.definitionDir, "definition-dir", "definition", "Path to the definition directory")
 	f.BoolVar(&verifyOpts.release, "release", false, "Also fail when the provider is built against an unreleased OpenEverest")
 	f.StringVar(&verifyOpts.releaseVersion, "version", "", "Also fail unless the Chart.yaml appVersion is this provider release, e.g. the version of the tag being released")
+	f.StringSliceVar(&verifyOpts.apiVersions, "api-versions", nil, apiVersionsUsage)
 
 	rootCmd.AddCommand(verifyCmd)
 }
@@ -87,6 +89,8 @@ another release never accepts it. With --version, the appVersion must also be
 that release. Run it with the tag's version before building a release: a
 release commits ` + "`make bump VERSION=<version>`" + ` before it is tagged.
 
+` + renderHelp + `
+
 Run it as ` + "`go tool provider-sdk verify`" + ` from the provider's module.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		required, err := checkLinkedCore()
@@ -107,6 +111,7 @@ Run it as ` + "`go tool provider-sdk verify`" + ` from the provider's module.`,
 			Core:            required,
 			ReleaseVersion:  verifyOpts.releaseVersion,
 			DefinitionDir:   verifyOpts.definitionDir,
+			APIVersions:     verifyOpts.apiVersions,
 		})
 		if err != nil {
 			return err
