@@ -42,8 +42,8 @@ install_openeverest = str2bool(os.getenv('INSTALL_OPENEVEREST', 'true'))
 # which Helm's default resolution skips: it would install v1, whose CRDs a v2
 # provider cannot use. A range such as `>=2.0.0-0 <3.0.0` picks the wrong one:
 # SemVer sorts pre-release labels alphabetically, so 2.0.0-dev.4 ranks above
-# 2.0.0-alpha.1. Move this together with the core version in go.mod.
-openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-alpha.1')
+# 2.0.0-alpha.2. Move this together with the core version in go.mod.
+openeverest_version = os.getenv('OPENEVEREST_VERSION', '2.0.0-alpha.2')
 
 # Helm repository that hosts the OpenEverest core chart.
 openeverest_helm_repo = os.getenv(

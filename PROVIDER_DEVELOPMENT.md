@@ -2675,7 +2675,7 @@ options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.1` | Core chart version to install. |
+| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
 | `PROVIDER_NAMESPACE` | `default` | Namespace for the provider + DB operator. |
 | `ENABLE_SEAWEEDFS` | `false` | Deploy SeaweedFS + a `BackupStorage` CR for backups. |
 
@@ -2684,7 +2684,7 @@ options:
 > only publishes pre-release tags, which Helm's default "latest" resolution
 > skips — it would install v1, whose CRDs a v2 provider cannot use. A range such
 > as `>=2.0.0-0 <3.0.0` does not help either: SemVer sorts pre-release labels
-> alphabetically, so `2.0.0-dev.4` ranks above `2.0.0-alpha.1`. Move it
+> alphabetically, so `2.0.0-dev.4` ranks above `2.0.0-alpha.2`. Move it
 > together with the core version in `go.mod`.
 
 **Developing against a core you build from source:** run the core's own Tilt
