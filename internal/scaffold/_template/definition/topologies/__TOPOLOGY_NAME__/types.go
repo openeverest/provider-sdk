@@ -1,3 +1,6 @@
+// Copyright (C) 2026 The OpenEverest Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package [[ .TopologyPackage ]] contains parameter types for the [[ .TopologyName ]] topology.
 //
 // Add fields to [[ .TopologyTypeName ]]TopologyParameters and reference it via parametersSchema in

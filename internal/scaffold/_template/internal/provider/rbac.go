@@ -1,3 +1,6 @@
+// Copyright (C) 2026 The OpenEverest Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 package provider
 
 // Run `make manifests` to regenerate config/rbac/role.yaml from these markers.
