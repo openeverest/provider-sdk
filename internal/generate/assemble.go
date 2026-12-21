@@ -51,6 +51,10 @@ type AssembledConfig struct {
 	// time.
 	MinUpgradableFrom string
 
+	// DefaultTopology names the topology an Instance gets when it sets none,
+	// from definition/provider.yaml.
+	DefaultTopology string
+
 	// Topologies maps topology names to their Provider CR spec representation.
 	Topologies map[string]any
 
@@ -102,6 +106,10 @@ func Assemble(defDir string) (*AssembledConfig, error) {
 	// Provider name.
 	if name, ok := provider["name"].(string); ok {
 		cfg.Name = name
+	}
+
+	if dt, ok := provider["defaultTopology"].(string); ok {
+		cfg.DefaultTopology = dt
 	}
 
 	// Components from provider.yaml.
@@ -240,8 +248,8 @@ func buildComponentsSpec(comps map[string]any, typeRefs map[string]bool) map[str
 }
 
 // buildTopologySpec builds a single topology entry for the Provider CR spec.
-// It extracts only CR-valid fields (optional, supportedFields, parametersSchema)
-// from the topology config, intentionally dropping non-CR fields like "defaults".
+// It extracts only CR-valid fields (optional, defaults, supportedFields,
+// parametersSchema) from the topology config.
 func buildTopologySpec(configMap map[string]any, typeRefs map[string]bool) map[string]any {
 	result := make(map[string]any)
 
@@ -267,7 +275,9 @@ func buildTopologySpec(configMap map[string]any, typeRefs map[string]bool) map[s
 					if sf, ok := compMap["supportedFields"]; ok {
 						specComp["supportedFields"] = map[string]any{"openAPIV3Schema": sf}
 					}
-					// Intentionally skip "defaults" and other non-CR fields.
+					if d, ok := compMap["defaults"]; ok {
+						specComp["defaults"] = d
+					}
 				}
 				specComps[compName] = specComp
 			}

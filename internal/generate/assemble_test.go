@@ -140,7 +140,7 @@ func TestBuildTopologySpecSelectsCRFields(t *testing.T) {
 	assert.Equal(t, map[string]any{"openAPIV3Schema": supportedFields}, engine["supportedFields"],
 		"the inline schema is wrapped in the envelope the CR field expects, nesting intact")
 	assert.Contains(t, engine, "optional")
-	assert.NotContains(t, engine, "defaults", "defaults is an authoring aid, not a CR field")
+	assert.Equal(t, map[string]any{"replicas": 3}, engine["defaults"])
 }
 
 func TestBuildTopologySpecOmitsUndeclaredSupportedFields(t *testing.T) {
