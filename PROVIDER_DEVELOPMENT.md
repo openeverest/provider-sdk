@@ -310,6 +310,9 @@ Edit `definition/provider.yaml`:
 # The name of the Provider CR. See Step 1.
 name: my-database
 
+# Optional: the topology an Instance gets when it sets none.
+defaultTopology: replicaSet
+
 components:
   engine:
     type: mongod

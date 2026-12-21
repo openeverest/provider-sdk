@@ -220,9 +220,9 @@ if image == "" {
 }
 ```
 
-**The replica count.** The `defaults:` block in `topology.yaml` is documentation and a UI
-hint — the generator strips it from the `Provider` resource, and nothing defaults component
-fields at runtime. If you want a default, apply it here.
+**The replica count.** OpenEverest fills the `defaults:` block in `topology.yaml` into a new
+Instance that leaves those fields out, so a created Instance carries them. An Instance created
+before you added a default does not, so still handle a missing value here.
 
 **The parameters**, decoded into the type you declared:
 
