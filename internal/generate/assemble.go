@@ -30,6 +30,10 @@ type AssembledConfig struct {
 	// Name is the provider name from definition/provider.yaml.
 	Name string
 
+	// Identity is the display name, description, vendor and icon from
+	// definition/provider.yaml.
+	Identity Identity
+
 	// ComponentTypes maps component type names to their version catalogs
 	// from versions.yaml, with the kind provider.yaml declares for each type.
 	ComponentTypes map[string]any
@@ -72,8 +76,9 @@ type AssembledConfig struct {
 // Assemble reads the definition directory and builds an assembled provider configuration.
 //
 // It reads:
-//   - definition/provider.yaml    — provider name, component→type mapping and
-//     the kind of each component type
+//   - definition/provider.yaml    — provider name and identity (display name,
+//     description, vendor, icon), component→type mapping and the kind of
+//     each component type
 //   - definition/versions.yaml    — component type version catalogs
 //   - definition/monitoring.yaml  — monitoring contract (optional)
 //   - definition/topologies/*/topology.yaml — topology configs and UI schemas
@@ -98,6 +103,11 @@ func Assemble(defDir string) (*AssembledConfig, error) {
 	// Provider name.
 	if name, ok := provider["name"].(string); ok {
 		cfg.Name = name
+	}
+
+	// Display name, description, vendor and icon.
+	if cfg.Identity, err = assembleIdentity(defDir, provider); err != nil {
+		return nil, fmt.Errorf("invalid provider.yaml: %w", err)
 	}
 
 	// Components from provider.yaml.
