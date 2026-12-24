@@ -2868,6 +2868,24 @@ already stamped with the release.
 > Kubernetes versions you've actually validated — in the PR that bumps the dependency,
 > not at release time.
 
+> **Default values are frozen from v2.0 to v2.1.** From your provider's first
+> release built for OpenEverest v2.0.0 until its first release built for v2.1,
+> which declares its defaults in the Provider CR, a release must not change the
+> value an Instance gets for a field it leaves unset: storage size, replicas,
+> resources, proxy type, a parameter. That covers your Go fallbacks and, for the
+> fields you leave to the operator, the defaults of the operator version you
+> bundle, so an operator or `crVersion` bump must not change them either.
+> Running databases are synced with these values, so changing one silently
+> resizes or restarts them, and the v2.1 release declares the values they already
+> use. If a value proves harmful (it can't be scheduled, loses data or weakens
+> security), it may change, with a breaking-change release note that tells users
+> to set the value explicitly before upgrading to keep the old one. Schema
+> `default`s, uiSchema and presets are not frozen, since they don't change
+> running databases; keep schema `default`s and uiSchema equal to the frozen
+> values. The rule comes from OpenEverest's
+> [release process](https://github.com/openeverest/openeverest/blob/main/RELEASE.md#providers-plugins-and-other-components)
+> and the [Instance defaulting spec](https://github.com/openeverest/specs/blob/main/specs/015-instance-defaulting.md#49-migration-and-provider-releases).
+
 ### Keep `main` releasable
 
 Keep your provider's `main` building, testing and releasing against the latest
