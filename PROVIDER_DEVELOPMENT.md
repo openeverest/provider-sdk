@@ -2868,23 +2868,29 @@ already stamped with the release.
 > Kubernetes versions you've actually validated — in the PR that bumps the dependency,
 > not at release time.
 
-> **Default values are frozen from v2.0 to v2.1.** From your provider's first
+> **Shape defaults are frozen from v2.0 to v2.1.** From your provider's first
 > release built for OpenEverest v2.0.0 until its first release built for v2.1,
-> which declares its defaults in the Provider CR, a release must not change the
-> value an Instance gets for a field it leaves unset: storage size, replicas,
-> resources, proxy type, a parameter. That covers your Go fallbacks and, for the
-> fields you leave to the operator, the defaults of the operator version you
-> bundle, so an operator or `crVersion` bump must not change them either.
-> Running databases are synced with these values, so changing one silently
-> resizes or restarts them, and the v2.1 release declares the values they already
-> use. If a value proves harmful (it can't be scheduled, loses data or weakens
-> security), it may change, with a breaking-change release note that tells users
-> to set the value explicitly before upgrading to keep the old one. Schema
-> `default`s, uiSchema and presets are not frozen, since they don't change
-> running databases; keep schema `default`s and uiSchema equal to the frozen
-> values. The rule comes from OpenEverest's
+> a release must not change what an Instance gets for a field it leaves unset,
+> other than capacity: replicas, topology, shard count, proxy type, which
+> components exist, sidecar resources and internal volume sizes. That covers your
+> Go code and, for the fields you leave to the operator, the defaults of the
+> operator version you bundle, so an operator or `crVersion` bump must not
+> change them either. Running databases are synced with these values, so
+> changing one silently reshapes or restarts them. If a value proves harmful (it
+> can't be scheduled, loses data or weakens security), it may change, with a
+> breaking-change release note that tells users to set the value explicitly
+> before upgrading to keep the old one.
+>
+> Capacity is not frozen because it is never defaulted: the engine's
+> `storage.size` is required, and unset `resources` mean no requests or limits.
+> Put capacity suggestions in a default `ClusterInstancePreset` per topology,
+> labelled `openeverest.io/default-preset: "true"` (at most one per topology).
+> Presets, schema `default`s and uiSchema may change between releases, since
+> clients write their values into the Instance at create and a change affects
+> only new Instances; keep uiSchema pre-fills equal to the default preset. The
+> rule comes from OpenEverest's
 > [release process](https://github.com/openeverest/openeverest/blob/main/RELEASE.md#providers-plugins-and-other-components)
-> and the [Instance defaulting spec](https://github.com/openeverest/specs/blob/main/specs/015-instance-defaulting.md#49-migration-and-provider-releases).
+> and the [Instance defaulting spec](https://github.com/openeverest/specs/blob/main/specs/015-instance-defaulting.md).
 
 ### Keep `main` releasable
 
