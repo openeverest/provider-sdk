@@ -248,8 +248,8 @@ func buildComponentsSpec(comps map[string]any, typeRefs map[string]bool) map[str
 }
 
 // buildTopologySpec builds a single topology entry for the Provider CR spec.
-// It extracts only CR-valid fields (optional, defaults, supportedFields,
-// parametersSchema) from the topology config.
+// It extracts only CR-valid fields (optional, supportedFields, parametersSchema)
+// from the topology config, intentionally dropping non-CR fields like "defaults".
 func buildTopologySpec(configMap map[string]any, typeRefs map[string]bool) map[string]any {
 	result := make(map[string]any)
 
@@ -275,9 +275,7 @@ func buildTopologySpec(configMap map[string]any, typeRefs map[string]bool) map[s
 					if sf, ok := compMap["supportedFields"]; ok {
 						specComp["supportedFields"] = map[string]any{"openAPIV3Schema": sf}
 					}
-					if d, ok := compMap["defaults"]; ok {
-						specComp["defaults"] = d
-					}
+					// Intentionally skip "defaults" and other non-CR fields.
 				}
 				specComps[compName] = specComp
 			}
