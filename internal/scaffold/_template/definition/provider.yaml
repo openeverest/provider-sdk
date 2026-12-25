@@ -10,6 +10,11 @@
 # common.ProviderName and the chart's provider.name value.
 name: [[ .ProviderName ]]
 
+# The topology the provider runs for an Instance that names none. The UI
+# pre-selects it, so it needs a form (ui.sections in its topology.yaml).
+# `provider-sdk add topology` sets it to the first topology you add.
+[[ if .TopologyName ]]defaultTopology: [[ .TopologyName ]][[ else ]]# defaultTopology: replicaSet[[ end ]]
+
 # Components map logical component names to their type.
 # The type must match a key in versions.yaml's componentTypes.
 # Add parametersSchema to reference a Go type from components/types.go
