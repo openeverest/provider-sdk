@@ -15,6 +15,8 @@
 package generate
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,6 +45,19 @@ versions:
 
 	spec := buildSpecMap(cfg, nil, nil, nil)
 	assert.Equal(t, "8.0", spec["defaultVersion"])
+}
+
+func TestAssembleParsesDefaultTopology(t *testing.T) {
+	t.Parallel()
+
+	dir := writeDefinition(t, "versions: []\n")
+	providerYAML := "name: test-provider\ndefaultTopology: replicaSet\ncomponents:\n  engine:\n    type: mongod\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "provider.yaml"), []byte(providerYAML), 0o600))
+
+	cfg, err := Assemble(dir)
+
+	require.NoError(t, err)
+	assert.Equal(t, "replicaSet", buildSpecMap(cfg, nil, nil, nil)["defaultTopology"])
 }
 
 func TestAssembleRejectsUnknownDefaultVersionBundle(t *testing.T) {
