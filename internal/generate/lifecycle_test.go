@@ -49,9 +49,11 @@ func TestAssembleLifecycle(t *testing.T) {
 		{name: "not declared"},
 		{name: "stop declared", lifecycle: "lifecycle:\n  stop: {}\n", want: map[string]any{"stop": map[string]any{}}},
 		{name: "not an object", lifecycle: "lifecycle: true\n", wantErr: "lifecycle must be an object"},
-		{name: "stop not an object", lifecycle: "lifecycle:\n  stop: true\n", wantErr: "lifecycle.stop must be an object"},
-		{name: "unknown lifecycle key", lifecycle: "lifecycle:\n  restart: {}\n", wantErr: "lifecycle has unknown keys [restart]"},
-		{name: "unknown stop key", lifecycle: "lifecycle:\n  stop:\n    auto: true\n", wantErr: "lifecycle.stop has unknown keys [auto]"},
+		{name: "no value", lifecycle: "lifecycle:\n", wantErr: "lifecycle must be an object"},
+		{name: "stop with no value", lifecycle: "lifecycle:\n  stop:\n", wantErr: "lifecycle.stop must be an object"},
+		{name: "stop not an object", lifecycle: "lifecycle:\n  stop: true\n", wantErr: "cannot unmarshal bool"},
+		{name: "unknown lifecycle key", lifecycle: "lifecycle:\n  restart: {}\n", wantErr: `unknown field "restart"`},
+		{name: "unknown stop key", lifecycle: "lifecycle:\n  stop:\n    auto: true\n", wantErr: `unknown field "auto"`},
 	}
 
 	for _, tc := range tests {

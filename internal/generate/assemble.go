@@ -18,12 +18,9 @@
 package generate
 
 import (
-	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -424,38 +421,4 @@ func validateDefaults(componentTypes map[string]any, bundles []any, defaultVersi
 		}
 	}
 	return nil
-}
-
-// assembleLifecycle returns the lifecycle declaration from provider.yaml. The
-// key is optional; `lifecycle.stop: {}` declares that the provider stops
-// Instances on request.
-func assembleLifecycle(provider map[string]any) (map[string]any, error) {
-	raw, ok := provider["lifecycle"]
-	if !ok {
-		return nil, nil
-	}
-	lifecycle, ok := raw.(map[string]any)
-	if !ok {
-		return nil, errors.New("invalid provider.yaml: lifecycle must be an object")
-	}
-	unknown := make([]string, 0, len(lifecycle))
-	for key := range maps.Keys(lifecycle) {
-		if key != "stop" {
-			unknown = append(unknown, key)
-		}
-	}
-	if len(unknown) > 0 {
-		slices.Sort(unknown)
-		return nil, fmt.Errorf("invalid provider.yaml: lifecycle has unknown keys %v", unknown)
-	}
-	if rawStop, ok := lifecycle["stop"]; ok {
-		stop, ok := rawStop.(map[string]any)
-		if !ok {
-			return nil, errors.New("invalid provider.yaml: lifecycle.stop must be an object, e.g. stop: {}")
-		}
-		if len(stop) > 0 {
-			return nil, fmt.Errorf("invalid provider.yaml: lifecycle.stop has unknown keys %v", slices.Sorted(maps.Keys(stop)))
-		}
-	}
-	return lifecycle, nil
 }
