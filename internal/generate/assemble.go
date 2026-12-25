@@ -64,6 +64,10 @@ type AssembledConfig struct {
 	// definition/monitoring.yaml, or nil when the provider declares none.
 	Monitoring map[string]any
 
+	// Lifecycle is Provider.spec.lifecycle from the optional lifecycle key
+	// in definition/provider.yaml, or nil when the provider declares none.
+	Lifecycle map[string]any
+
 	// TypeRefs collects all Go type name references found during assembly
 	// (e.g., parametersSchema values on the provider, components, and topologies).
 	TypeRefs map[string]bool
@@ -72,8 +76,8 @@ type AssembledConfig struct {
 // Assemble reads the definition directory and builds an assembled provider configuration.
 //
 // It reads:
-//   - definition/provider.yaml    — provider name, component→type mapping and
-//     the kind of each component type
+//   - definition/provider.yaml    — provider name, component→type mapping, the
+//     kind of each component type and lifecycle support
 //   - definition/versions.yaml    — component type version catalogs
 //   - definition/monitoring.yaml  — monitoring contract (optional)
 //   - definition/topologies/*/topology.yaml — topology configs and UI schemas
@@ -153,6 +157,11 @@ func Assemble(defDir string) (*AssembledConfig, error) {
 	if ps, ok := provider["parametersSchema"].(string); ok && ps != "" {
 		cfg.ParametersSchema = ps
 		cfg.TypeRefs[ps] = true
+	}
+
+	cfg.Lifecycle, err = assembleLifecycle(provider)
+	if err != nil {
+		return nil, err
 	}
 
 	cfg.Monitoring, err = assembleMonitoring(defDir, cfg.Components, kinds)
