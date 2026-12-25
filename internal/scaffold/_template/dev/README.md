@@ -69,7 +69,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.1` | Core chart version to install. |
+| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
 | `PROVIDER_NAMESPACE` | `default` | Namespace for the provider + operator. |
 | `ENABLE_SEAWEEDFS` | `false` | Deploy SeaweedFS + a `BackupStorage` CR for backups. |
 | `K8S_CONTEXT` | _(unset)_ | Restrict Tilt to a specific Kubernetes context. |
@@ -80,7 +80,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 > resolution skips — it would install v1, whose CRDs a v2 provider cannot use.
 > A range such as `>=2.0.0-0 <3.0.0` does not help either: SemVer sorts
 > pre-release labels alphabetically, so `2.0.0-dev.4` ranks above
-> `2.0.0-alpha.1`. Move it together with the core version in `go.mod`.
+> `2.0.0-alpha.2`. Move it together with the core version in `go.mod`.
 
 ## Developing the core and the provider together
 
@@ -105,7 +105,7 @@ instance).
 
 ### An Instance never becomes ready (DNS times out on some pods)
 
-The Instance hangs in `Provisioning` and some pods restart in a loop on
+The Instance stays `Pending`, never `Ready`, and some pods restart in a loop on
 liveness probe timeouts, but which pods are affected changes on every
 `make dev-up`. On Linux this means `br_netfilter` is not loaded on the host, so
 kube-proxy's DNAT is bypassed for traffic that stays on one node's bridge. Pods

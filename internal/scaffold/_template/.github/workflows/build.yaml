@@ -32,7 +32,7 @@ jobs:
   prepare:
     name: Resolve version
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       is_stable: ${{ steps.resolve.outputs.is_stable }}
@@ -57,6 +57,27 @@ jobs:
             *)   echo "is_stable=true"  >> "$GITHUB_OUTPUT" ;;
           esac
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        if: steps.resolve.outputs.is_tag == 'true'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
+
+      - name: Set up Go
+        if: steps.resolve.outputs.is_tag == 'true'
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The image embeds the BackupClasses generate stamped with the release,
+      # and the chart is packaged from the same commit, so the tag must point
+      # at a commit stamped with it: commit `make bump VERSION=X.Y.Z`, then
+      # tag vX.Y.Z. Checked once, before any image is built.
+      - name: Verify the tagged commit is stamped for this release
+        if: steps.resolve.outputs.is_tag == 'true'
+        env:
+          VERSION: ${{ steps.resolve.outputs.version }}
+        run: go tool provider-sdk verify --release --version "$VERSION" --chart-dir charts/[[ .ProjectName ]]
 
   build:
     name: Build (${{ matrix.arch }})

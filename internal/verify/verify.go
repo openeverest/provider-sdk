@@ -14,7 +14,8 @@
 
 // Package verify checks that a provider's chart carries the stamp of the
 // OpenEverest it is built against, and grants the provider what the
-// provider-runtime of that OpenEverest needs to start.
+// provider-runtime of that OpenEverest needs to start, and that the
+// provider's image is built against that same OpenEverest.
 package verify
 
 import (
@@ -23,13 +24,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"helm.sh/helm/v3/pkg/chartutil"
+	"sigs.k8s.io/yaml"
 
 	"github.com/openeverest/openeverest/v2/contract"
 	"github.com/openeverest/provider-sdk/internal/chartrender"
 	"github.com/openeverest/provider-sdk/internal/compat"
 	"github.com/openeverest/provider-sdk/internal/generate"
+	"github.com/openeverest/provider-sdk/internal/imagebin"
 )
 
 // Options configures Run.
@@ -46,8 +51,35 @@ type Options struct {
 	Release bool
 
 	// Core is the OpenEverest core module the provider's go.mod requires,
-	// checked with Release.
+	// checked with Release and Image.
 	Core compat.Module
+
+	// ReleaseVersion, when set, is the provider release being cut: the
+	// Chart.yaml appVersion, and so every release stamp, must be it.
+	ReleaseVersion string
+
+	// DefinitionDir is the provider's definition directory, which holds the
+	// BackupClasses the provider binary embeds. Empty skips them.
+	DefinitionDir string
+
+	// APIVersions are API versions the cluster serves when the chart is
+	// rendered, on top of Kubernetes' built-in APIs, those of the chart's
+	// CRDs in crds/ and those Chart.yaml lists in
+	// chartrender.APIVersionsAnnotation.
+	APIVersions []string
+
+	// Image, when set, is the provider's image, which the chart must deploy
+	// and whose binary must link Core on every platform.
+	Image *Image
+}
+
+// Image is a provider's image.
+type Image struct {
+	// Reference names the image, such as ghcr.io/openeverest/provider-x:1.2.3.
+	Reference string
+
+	// Binaries are the binaries the image runs, one per platform.
+	Binaries []imagebin.Binary
 }
 
 // Result is the outcome of Run.
@@ -56,16 +88,21 @@ type Result struct {
 	// objects OpenEverest interprets.
 	Stamped []string
 
+	// Linked lists the binaries of Options.Image that link the core the
+	// chart is stamped for, as platform and path.
+	Linked []string
+
 	// Problems lists what is wrong. The chart passes when it is empty.
 	Problems []string
 }
 
 // Run checks that the chart in opts.ChartDir carries the stamp
 // opts.ContractVersion in Chart.yaml and on every object OpenEverest
-// interprets that it renders with its default values, and that its
-// ClusterRoles allow what provider-runtime's startup gate requests. It
-// returns an error only when it cannot check, e.g. when the chart does not
-// render.
+// interprets that it renders with its default values, that its
+// ClusterRoles allow what provider-runtime's startup gate requests, and
+// that every provider release stamp agrees with the Chart.yaml appVersion.
+// It returns an error only when it cannot check, e.g. when the chart does
+// not render.
 func Run(opts Options) (Result, error) {
 	var res Result
 
@@ -83,7 +120,7 @@ func Run(opts Options) (Result, error) {
 		res.Stamped = append(res.Stamped, "Chart.yaml")
 	}
 
-	objects, err := chartrender.Render(opts.ChartDir)
+	objects, err := chartrender.Render(opts.ChartDir, chartrender.Options{APIVersions: opts.APIVersions})
 	if err != nil {
 		return res, err
 	}
@@ -143,8 +180,11 @@ func Run(opts Options) (Result, error) {
 	// admits: a stamped object without it would be refused even after the
 	// user acknowledged the incompatibility and the chart's check let the
 	// install through.
-	acknowledged, err := chartrender.RenderValues(opts.ChartDir, map[string]any{
-		"compatibility": map[string]any{"acknowledge": map[string]any{"coreVersion": acknowledgeProbe}},
+	acknowledged, err := chartrender.Render(opts.ChartDir, chartrender.Options{
+		Values: map[string]any{
+			"compatibility": map[string]any{"acknowledge": map[string]any{"coreVersion": acknowledgeProbe}},
+		},
+		APIVersions: opts.APIVersions,
 	})
 	if err != nil {
 		return res, fmt.Errorf("rendering the chart with %s set: %w", contract.AcknowledgeValuePath, err)
@@ -171,7 +211,86 @@ func Run(opts Options) (Result, error) {
 	if opts.Release {
 		res.Problems = append(res.Problems, compat.ReleaseProblems(opts.Core, opts.ContractVersion)...)
 	}
+
+	releaseVersionProblems, err := releaseProblems(meta.AppVersion, objects, opts)
+	if err != nil {
+		return res, err
+	}
+	res.Problems = append(res.Problems, releaseVersionProblems...)
+
+	if opts.Image != nil {
+		checkImage(&res, objects, *opts.Image, opts.Core)
+	}
 	return res, nil
+}
+
+// checkImage checks that the chart deploys image, and that the binary image
+// runs on every platform links core. The stamp is the contract version of
+// core, and provider-runtime's startup gate checks the contract version of
+// the core the binary links: they must be the same, or the gate and what
+// reads the stamp, such as the chart's own check, would decide on different
+// versions.
+func checkImage(res *Result, objects []chartrender.Object, image Image, core compat.Module) {
+	deployed := containerImages(objects)
+	if !slices.Contains(deployed, image.Reference) {
+		what := "no image"
+		if len(deployed) > 0 {
+			what = strings.Join(deployed, ", ")
+		}
+		res.Problems = append(res.Problems, fmt.Sprintf("the chart deploys %s, not %s, with its default values", what, image.Reference))
+	}
+	for _, b := range image.Binaries {
+		linked, err := compat.CheckBinary(b.BuildInfo, core)
+		if err != nil {
+			res.Problems = append(res.Problems, fmt.Sprintf("%s (%s): %s %v", image.Reference, b.Platform, b.Path, err))
+			continue
+		}
+		res.Linked = append(res.Linked, fmt.Sprintf("%s %s, which links %s", b.Platform, b.Path, linked))
+	}
+}
+
+// containerImages returns the images of the containers of the chart's own
+// workloads.
+func containerImages(objects []chartrender.Object) []string {
+	var images []string
+	for _, o := range objects {
+		if !o.Own() {
+			continue
+		}
+		var obj map[string]any
+		if err := yaml.Unmarshal([]byte(o.Manifest), &obj); err != nil {
+			continue
+		}
+		images = appendImages(images, obj)
+	}
+	slices.Sort(images)
+	return slices.Compact(images)
+}
+
+// appendImages appends the images of the containers in v, at any depth, to
+// images: the pod template of a Deployment, a Job or a CronJob alike.
+func appendImages(images []string, v any) []string {
+	switch v := v.(type) {
+	case map[string]any:
+		for key, value := range v {
+			if containers, ok := value.([]any); ok && (key == "containers" || key == "initContainers") {
+				for _, c := range containers {
+					if c, ok := c.(map[string]any); ok {
+						if image, ok := c["image"].(string); ok {
+							images = append(images, image)
+						}
+					}
+				}
+				continue
+			}
+			images = appendImages(images, value)
+		}
+	case []any:
+		for _, value := range v {
+			images = appendImages(images, value)
+		}
+	}
+	return images
 }
 
 // acknowledgeProbe is the release verify acknowledges to check that the
