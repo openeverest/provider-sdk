@@ -2884,7 +2884,7 @@ already stamped with the release.
 > Capacity is not frozen because it is never defaulted: the engine's
 > `storage.size` is required, and unset `resources` mean no requests or limits.
 > Put capacity suggestions in a default `ClusterInstancePreset` per topology,
-> labelled `openeverest.io/default-preset: "true"` (at most one per topology).
+> named in the Provider's `spec.topologies.<name>.defaultPreset`.
 > Presets, schema `default`s and uiSchema may change between releases, since
 > clients write their values into the Instance at create and a change affects
 > only new Instances; keep uiSchema pre-fills equal to the default preset. The
