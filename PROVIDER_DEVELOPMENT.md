@@ -2917,6 +2917,30 @@ already stamped with the release.
 > Kubernetes versions you've actually validated — in the PR that bumps the dependency,
 > not at release time.
 
+> **Shape defaults are frozen from v2.0 to v2.1.** From your provider's first
+> release built for OpenEverest v2.0.0 until its first release built for v2.1,
+> a release must not change what an Instance gets for a field it leaves unset,
+> other than capacity: replicas, topology, shard count, proxy type, which
+> components exist, sidecar resources and internal volume sizes. That covers your
+> Go code and, for the fields you leave to the operator, the defaults of the
+> operator version you bundle, so an operator or `crVersion` bump must not
+> change them either. Running databases are synced with these values, so
+> changing one silently reshapes or restarts them. If a value proves harmful (it
+> can't be scheduled, loses data or weakens security), it may change, with a
+> breaking-change release note that tells users to set the value explicitly
+> before upgrading to keep the old one.
+>
+> Capacity is not frozen because it is never defaulted: the engine's
+> `storage.size` is required, and unset `resources` mean no requests or limits.
+> Put capacity suggestions in a default `ClusterInstancePreset` per topology,
+> named in the Provider's `spec.topologies.<name>.defaultPreset`.
+> Presets, schema `default`s and uiSchema may change between releases, since
+> clients write their values into the Instance at create and a change affects
+> only new Instances; keep uiSchema pre-fills equal to the default preset. The
+> rule comes from OpenEverest's
+> [release process](https://github.com/openeverest/openeverest/blob/main/RELEASE.md#providers-plugins-and-other-components)
+> and the [Instance defaulting spec](https://github.com/openeverest/specs/blob/main/specs/015-instance-defaulting.md).
+
 ### Keep `main` releasable
 
 Keep your provider's `main` building, testing and releasing against the latest
