@@ -1,5 +1,17 @@
 # provider-sdk
 
+> [!IMPORTANT]
+> **provider-sdk has moved into the OpenEverest repository**, as the module `github.com/openeverest/openeverest/provider-sdk/v2`: see [openeverest/openeverest/provider-sdk](https://github.com/openeverest/openeverest/tree/main/provider-sdk). This repository gets no new features, and its module is deprecated, so `go get` and `go list -m -u` point to the new one.
+>
+> To move a provider, install the new SDK and run `provider-sdk migrate` in the provider's repository. It rewrites the imports from `github.com/openeverest/openeverest/v2` and `github.com/openeverest/provider-sdk` to the new modules, `api/v2`, `provider-runtime/v2`, `backupstorageclasses/v2` and `provider-sdk/v2`, and updates `go.mod`:
+>
+> ```bash
+> go install github.com/openeverest/openeverest/provider-sdk/v2/cmd/provider-sdk@latest
+> provider-sdk migrate
+> ```
+>
+> Open new issues and pull requests in [openeverest/openeverest](https://github.com/openeverest/openeverest/issues). This repository stays readable for its history.
+
 CLI tool for scaffolding and extending [OpenEverest](https://github.com/openeverest) providers
 — databases, caches, message queues, object storage, model-serving runtimes, and anything else
 fronted by a Kubernetes operator.
