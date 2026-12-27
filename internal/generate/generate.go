@@ -331,6 +331,10 @@ func buildSpecMap(cfg *AssembledConfig, schemas map[string]any, secrets []Secret
 		spec["defaultVersion"] = cfg.DefaultVersion
 	}
 
+	if cfg.DefaultTopology != "" {
+		spec["defaultTopology"] = cfg.DefaultTopology
+	}
+
 	if cfg.Versions != nil {
 		spec["versions"] = cfg.Versions
 	}

@@ -51,6 +51,10 @@ type AssembledConfig struct {
 	// time.
 	MinUpgradableFrom string
 
+	// DefaultTopology names the topology an Instance gets when it sets none,
+	// from definition/provider.yaml.
+	DefaultTopology string
+
 	// Topologies maps topology names to their Provider CR spec representation.
 	Topologies map[string]any
 
@@ -102,6 +106,10 @@ func Assemble(defDir string) (*AssembledConfig, error) {
 	// Provider name.
 	if name, ok := provider["name"].(string); ok {
 		cfg.Name = name
+	}
+
+	if dt, ok := provider["defaultTopology"].(string); ok {
+		cfg.DefaultTopology = dt
 	}
 
 	// Components from provider.yaml.
