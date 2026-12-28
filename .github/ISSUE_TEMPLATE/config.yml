@@ -1,0 +1,7 @@
+# provider-sdk moved into openeverest/openeverest as
+# github.com/openeverest/openeverest/provider-sdk/v2. New issues go there.
+blank_issues_enabled: false
+contact_links:
+  - name: Open an issue in openeverest/openeverest
+    url: https://github.com/openeverest/openeverest/issues/new/choose
+    about: provider-sdk now lives in the OpenEverest repository, under provider-sdk/. Report bugs and ask for features there.
