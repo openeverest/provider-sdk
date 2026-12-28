@@ -1,3 +1,6 @@
+// Deprecated: provider-sdk moved to github.com/openeverest/openeverest/provider-sdk/v2.
+// Run provider-sdk migrate in a provider to move it, see
+// https://github.com/openeverest/openeverest/tree/main/provider-sdk.
 module github.com/openeverest/provider-sdk
 
 go 1.27.1
