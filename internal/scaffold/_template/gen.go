@@ -1,3 +1,6 @@
+// Copyright (C) 2026 The OpenEverest Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package [[ .GoPackage ]] contains the //go:generate directive
 // for generating the Provider CR spec for the Helm chart.
 package [[ .GoPackage ]]

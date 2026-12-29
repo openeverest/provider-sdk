@@ -1,3 +1,6 @@
+// Copyright (C) 2026 The OpenEverest Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package components contains parameter types for provider component types.
 //
 // Each struct here corresponds to a component type defined in versions.yaml
